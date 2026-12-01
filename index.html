@@ -645,6 +645,20 @@ textarea { min-height: 80px; resize: vertical; }
         <div id="bumpVersionStatus" class="muted" style="align-self: center;"></div>
       </div>
     </div>
+
+    <div class="card" style="border-left: 4px solid #E8A33D;">
+      <div class="card-title">🏷️ Promo de diciembre</div>
+      <div class="card-sub">
+        Baja el precio de los <strong>pañales</strong> según la ganancia de cada producto y muestra el precio anterior tachado.
+        Los precios del Sheet <strong>no se tocan</strong>: al apagarla vuelven los normales al instante.
+        <br>
+        <span class="muted">Bebé: ganancia $3.000–5.999 baja $1.000 · $6.000–8.999 baja $2.000 · $9.000–11.999 baja $3.000 · $12.000–14.999 baja $3.500 · $15.000 o más baja $4.000. Adultos: solo si la ganancia supera $8.000 (misma tabla).</span>
+      </div>
+      <div class="row mt-2">
+        <button class="btn btn-success" id="btnPromo" style="font-size: 15px; padding: 12px 20px;">🏷️ Promo</button>
+        <div id="promoStatus" class="muted" style="align-self: center;"></div>
+      </div>
+    </div>
   </section>
 
   <!-- ============================================================ -->
@@ -1114,6 +1128,39 @@ textarea { min-height: 80px; resize: vertical; }
     }
   }
 
+  function promoIsOn() {
+    return String((state.config || {}).promo_activa || '').toUpperCase() === 'TRUE';
+  }
+  function renderPromoButton() {
+    const btn = $('#btnPromo'), st = $('#promoStatus');
+    if (!btn) return;
+    const on = promoIsOn();
+    btn.textContent = on ? '⏸️ Apagar promo (volver a precios normales)' : '🏷️ Activar promo de diciembre';
+    btn.className = 'btn ' + (on ? 'btn-danger' : 'btn-success');
+    st.textContent = on ? '✅ La promo está ACTIVA en la tienda' : 'La promo está apagada';
+  }
+  async function togglePromo() {
+    const { url, token } = getCreds();
+    if (!url || !token) { P.utils.toast('Primero configurá la conexión', 'error'); return; }
+    const btn = $('#btnPromo');
+    const next = !promoIsOn();
+    btn.disabled = true; btn.textContent = '⏳ Aplicando...';
+    try {
+      const res = await P.api.setConfig(url, token, { promo_activa: next ? 'TRUE' : 'FALSE' });
+      if (res.ok) {
+        state.config = Object.assign({}, state.config, { promo_activa: next ? 'TRUE' : 'FALSE' });
+        P.utils.toast(next ? '✓ Promo activada: los clientes ya ven los precios rebajados' : '✓ Promo apagada: precios normales', 'success');
+      } else {
+        P.utils.toast('Error: ' + (res.error || 'desconocido'), 'error');
+      }
+    } catch (e) {
+      P.utils.toast('Error: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      renderPromoButton();
+    }
+  }
+
   async function loadConfigFromServer() {
     const { url, token } = getCreds();
     if (!url || !token) return;
@@ -1123,6 +1170,7 @@ textarea { min-height: 80px; resize: vertical; }
       localStorage.setItem(P.config.STORAGE_KEYS.LAST_CONFIG, JSON.stringify(state.config));
       renderBannerForm();
       renderComercialForm();
+      renderPromoButton();
     } catch (e) {
       console.warn('No se pudo cargar config:', e.message);
     }
@@ -1761,6 +1809,8 @@ textarea { min-height: 80px; resize: vertical; }
     $('#saveConnBtn').onclick = saveAndSync;
     $('#btnRefresh').onclick = () => syncFromServer(true);
     $('#btnBumpVersion').onclick = forceCatalogRefresh;
+    $('#btnPromo').onclick = togglePromo;
+    renderPromoButton();
 
     $('#previewSearch').oninput = P.utils.debounce(() => {
       if (state.parsed) renderPreviewTable(state.parsed.products, $('#previewSearch').value);
